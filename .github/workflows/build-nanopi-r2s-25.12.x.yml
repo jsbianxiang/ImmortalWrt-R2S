@@ -69,8 +69,8 @@ jobs:
           INPUT_VERSION: ${{ github.event.inputs.luci_version }}
         run: |
           if [ -z "$INPUT_VERSION" ] || [ "$INPUT_VERSION" = "latest" ]; then
-            VERSION=$(gh api "repos/immortalwrt/immortalwrt/releases?per_page=100" \
-              --jq '[.[].tag_name | select(test("^v25\\.12\\.[0-9]+$"))][0] | ltrimstr("v")')
+            VERSION=$(gh api "repos/immortalwrt/immortalwrt/tags?per_page=100" \
+              --jq '[.[].name | select(test("^v25\\.12\\.[0-9]+$"))][0] | ltrimstr("v")')
             if [ -z "$VERSION" ]; then
               echo "未在 ImmortalWrt Releases 中找到 25.12.x 正式版"
               exit 1
