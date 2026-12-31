@@ -98,7 +98,25 @@ else
     uci commit network
 fi
 
-# ---------- 4. 标记固件来源 ----------
+# ---------- 4. 软件源换为浙江大学镜像（国内直连更稳） ----------
+# 官方默认源 mirrors.vsean.net 部分 feeds 下载易中断（apk update 报 unexpected end of file），
+# 首次开机把软件源统一替换为浙大镜像（目录结构与官方完全一致，仅换主机名）：
+#   25.12 (apk)  : /etc/apk/repositories.d/*.list
+#   24.10 (opkg) : /etc/opkg/distfeeds.conf 与 customfeeds.conf
+MIRROR_SED='s#https://mirrors.vsean.net/openwrt#https://mirrors.zju.edu.cn/immortalwrt#g;s#https://downloads.immortalwrt.org#https://mirrors.zju.edu.cn/immortalwrt#g'
+if [ -d /etc/apk/repositories.d ]; then
+    for f in /etc/apk/repositories.d/*.list; do
+        [ -f "$f" ] && sed -i "$MIRROR_SED" "$f"
+    done
+    log "Software sources: APK -> mirrors.zju.edu.cn"
+elif [ -f /etc/opkg/distfeeds.conf ]; then
+    for f in /etc/opkg/distfeeds.conf /etc/opkg/customfeeds.conf; do
+        [ -f "$f" ] && sed -i "$MIRROR_SED" "$f"
+    done
+    log "Software sources: OPKG -> mirrors.zju.edu.cn"
+fi
+
+# ---------- 5. 标记固件来源 ----------
 sed -i "s/DISTRIB_DESCRIPTION='[^']*'/DISTRIB_DESCRIPTION='ImmortalWrt for NanoPi R2S'/" /etc/openwrt_release
 
 exit 0
