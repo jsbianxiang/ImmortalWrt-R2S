@@ -1,153 +1,83 @@
-# [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
-# ImmortalWrt-ImageBuilder
+# ImmortalWrt-R2S
 
-> **🔧 本 Fork 已精简：仅适配 FriendlyElec NanoPi R2S（rockchip/armv8）**
-> 保留两条工作流：`Build NanoPi R2S 24.10.x` 与 `Build NanoPi R2S 25.12.x`，
-> 其余机型（x86、N1、sunxi、无线路由器、树莓派等）的构建工作流及其配套目录已全部移除；
-> 第三方插件链路（store 商店、run 软件安装器、第三方主题、shell/ 目录及 store/apk 仓库同步）也已全部移除。
-> 唯一预装的第三方组件：[Nikki 透明代理](https://github.com/nikkinikki-org/OpenWrt-nikki)（Mihomo GUI，构建时自动拉取最新 Release，不需要时删除构建脚本中"Nikki 透明代理"段即可）。
-> 使用方式不变：Fork 本项目 → Actions → 选择版本工作流 → Run workflow，profile 固定为 `friendlyarm_nanopi-r2s`。
-> R2S 为多网口机型（eth0=WAN，eth1=LAN），后台地址默认 `192.168.100.1`，可在构建时自定义。
-> 可选项保留：固件版本（latest 自动追新）、固件大小、PPPoE、管理 IP（25.12 另有允许安装未签名 APK）。不集成 Docker。
-> 固件同时产出 squashfs 与 ext4 两种格式。
+为 **FriendlyElec NanoPi R2S**（rockchip/armv8）定制的 ImmortalWrt 云端固件构建工具。
+基于 [wukongdaily/ImmortalWrt-ImageBuilder](https://github.com/wukongdaily/ImmortalWrt-ImageBuilder) 精简重构，利用 GitHub Actions + ImmortalWrt 官方 ImageBuilder 自动打包固件，无需本地编译环境。
 
-**⚠️ 重要声明**
+## ✨ 特性
 
-> **本项目为个人独立维护的第三方项目(脚本)，与 ImmortalWrt 官方没有关联。** <br>
-> **项目中使用了 ImmortalWrt 官方 ImageBuilder 工具打包生成固件。<br>
-> 但用户自行定制产生的任何 bug，均不代表 ImmortalWrt 官方固件的 bug**<br>
-> **为了不给 ImmortalWrt 上游维护者增加额外负担和麻烦，所有相关问题请勿在 ImmortalWrt 群内反馈**。  <br>
-> **建议各位在本项目 [Discussions](https://github.com/wukongdaily/ImmortalWrt-ImageBuilder/discussions) 中提问或讨论**
+- **机型固定**：只构建 NanoPi R2S，无需选择机型（RK3328，双核 Cortex-A53，1GB 内存）
+- **版本自动追新**：默认自动获取 ImmortalWrt 官方最新正式版（排除 rc 预发布），也可手动指定版本号
+- **双版本支持**：24.10.x（opkg 稳定线）/ 25.12.x（apk 新线）
+- **双格式产出**：每次构建同时生成 **squashfs**（支持恢复出厂/回滚）和 **ext4**（根目录可直写）两种镜像
+- **预装 Nikki 透明代理**：[nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)（Mihomo GUI），构建时自动拉取最新 Release，内核为 mihomo-meta 稳定版
+- **软件包全部来自官方源**：除 Nikki 外不含任何 ImmortalWrt 仓库外的第三方插件；不集成 Docker
+- **零维护**：runner 跟随 GitHub 最新版、固件版本自动追新、Nikki 自动追新，长期无需手动更新仓库
 
+## 🚀 快速开始
 
----
+1. **Fork** 本仓库到你的 GitHub 账号
+2. 打开仓库的 **Actions** 标签页，选择工作流：
+   - `Build NanoPi R2S 24.10.x`（稳定线）
+   - `Build NanoPi R2S 25.12.x`（新版线）
+3. 点击 **Run workflow**，参数保持默认或按需修改
+4. 约 5-10 分钟后，在 **Releases → Autobuild** 标签下载固件：
+   - `immortalwrt-<版本>-rockchip-armv8-friendlyarm_nanopi-r2s-squashfs-sysupgrade.img.gz`
+   - `immortalwrt-<版本>-rockchip-armv8-friendlyarm_nanopi-r2s-ext4-sysupgrade.img.gz`
 
-[![GitHub](https://img.shields.io/github/license/wukongdaily/AutoBuildImmortalWrt.svg?label=LICENSE&logo=github&logoColor=%20)](https://github.com/wukongdaily/AutoBuildImmortalWrt/blob/master/LICENSE)
-![GitHub Stars](https://img.shields.io/github/stars/wukongdaily/AutoBuildImmortalWrt.svg?style=flat&logo=appveyor&label=Stars&logo=github)
-![GitHub Forks](https://img.shields.io/github/forks/wukongdaily/AutoBuildImmortalWrt.svg?style=flat&logo=appveyor&label=Forks&logo=github)
+## ⚙️ 构建参数
 
-## 🤔 这是什么？
-基于 CI 的 ImageBuilder 工作流，用于自动化构建 ImmortalWrt 固件。
-> 1、支持自定义固件大小 默认1GB 不建议设置过大 推荐1G-2G 更大需求可通过自定义插件里的扩容插件自行扩容<br>
-> 2、支持可选预安装docker（可选）支持在UI上勾选是否集成商店 （24.10.6以下）<br>
-> 3、支持按需增加[第三方软件](https://github.com/wukongdaily/store/blob/master/README.md)  如何集成 https://github.com/wukongdaily/AutoBuildImmortalWrt/discussions/209 <br>
-> 4、点击这里查看👉🏻[全部支持的机型列表](https://github.com/wukongdaily/AutoBuildImmortalWrt/blob/master/SUPPORT.md) 👈🏻<br>
-> 5、在UI上 新增luci版本的可选项，默认最新版25.12.x https://github.com/wukongdaily/AutoBuildImmortalWrt/discussions/426<br>
-> 6、支持设置管理地址的ip 比如192.168.100.1 这里强调 这项功能仅针对多网口机型 单网口的逻辑还是自动获取ip模式（dhcp）无固定ip<br>
-> 7、对于[插件追新的用户 建议前往run项目 下载run后 ](https://github.com/wukongdaily/RunFilesBuilder/discussions/41)用命令sh xx.run 覆盖安装 <br>
-> 8、支持24.10.x 、25.12.x 等版本 （包括x86-64-ISO、x86-64、rockchip、全志sunxi、无线路由器）
+| 参数 | 说明 | 默认值 |
+|---|---|---|
+| 固件版本 | `latest` 自动追新，或填具体版本号（如 `25.12.3`） | `latest` |
+| 固件大小 | 1G / 2G / 3G / 4G（软件包空间） | `1G` |
+| 管理地址 | R2S 多网口，可自定义 LAN 口 IP | `192.168.100.1` |
+| PPPoE | 填写宽带账号密码则 WAN 口改为拨号模式 | 不启用 |
+| 允许未签名 APK | 仅 25.12 工作流，LuCI 软件包页面放行未签名 apk | 勾选 |
 
-## [基本用法步骤](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
-1、fork本项目<br>
-2、在fork后的项目中 点击【action】 找到需要的工作流后 run-workflow<br>
+> 💡 固件默认包含的官方基础包之外，构建脚本额外追加了：curl、SFTP、防火墙/软件包管理/磁盘管理/文件管理器/网页终端的中文界面，以及 Nikki。如需调整，编辑 `rockchip/build24.sh` 或 `build25.sh` 中的"追加软件包"段（每行一个包，注释即开关）。
 
-## 虚拟机建议用哪条工作流？下图↓
-<img width="30%" height="30%" alt="image" src="https://github.com/user-attachments/assets/743027e0-584a-4842-bfb3-0dff22de9101" /> <br>
-虚拟机用户建议直接构建ISO镜像 此过程分2个阶段 阶段一构建固件imm 阶段二将其封装iso格式的安装器 总计耗时大约7-8分钟  <br>
-ISO在虚拟机引导后 跑码结束后，在命令行输入 `ddd` 按提示 完成虚拟磁盘的写入（安装immortalwrt到虚拟磁盘）<br>
-这样做也比较灵活 避免了格式转换和解压 同时还可以指定安装某个磁盘 而安装后的磁盘剩余空间也能加以利用。<br>
-详细的解说 可以参考我的另一个项目 [img-installer](https://github.com/wukongdaily/armbian-installer) 
+## 🔧 刷机（TF 卡）
 
-## 虚拟机用户使用的教学⬇️ ISO 
-[![操作步骤](https://img.shields.io/badge/YouTube-123456?logo=youtube&labelColor=ff0000)](https://www.youtube.com/watch?v=ftSE3wSJi64) [![Bilibili](https://img.shields.io/badge/Bilibili-123456?logo=bilibili&logoColor=fff&labelColor=fb7299)](https://www.bilibili.com/video/BV1enxMzwEUe/) <br>
-【绿联NAS安装immortalwrt25.12】https://www.bilibili.com/video/BV1AyZcBsErt/
+1. 解压 `*.img.gz` 得到 `.img` 文件
+2. 使用 [balenaEtcher](https://etcher.balena.io/) 或 Rufus 将镜像写入 TF 卡（建议 ≥2GB 的 Class 10 卡）
+3. TF 卡插入 R2S 卡槽，通电启动
 
-## 物理机如何使用ISO格式的安装器(本项目独有)
-- Windows 建议将ISO拷贝到制作好的[Ventoy](https://www.ventoy.net/cn/index.html)<br>
-  <img width="303" height="90" alt="image" src="https://github.com/user-attachments/assets/34d73e24-3100-4c0d-a904-5f114d867793" />
+## 🏠 刷机后默认配置
 
-- macOS 使用[balenaEtcher](https://etcher.balena.io/) 将ISO 刻录到U盘即可<br>
-  <img width="285" height="188" alt="image" src="https://github.com/user-attachments/assets/cd09be82-2670-404c-8878-c2782b3c8374" />
+| 项目 | 值 |
+|---|---|
+| 网口 | **eth0 = WAN**（DHCP 或 PPPoE），**eth1 = LAN** |
+| LuCI 后台 | `http://192.168.100.1`（构建时可自定义） |
+| 账号 / 密码 | `root` / 无密码（SSH 同） |
+| 防火墙 | WAN 入站默认**拒绝**（安全默认值） |
+| SSH / 网页终端 | 仅 LAN 口可访问 |
+| Nikki | LuCI 菜单 → Nikki，填入你的 Mihomo 订阅配置即可使用 |
 
-- 将制作好的U盘提前插在软路由 然后启动后 按Del 或者F12、F11、F7等 使U盘成为第一启动盘
+> ⚠️ 首次登录 LuCI 后建议先设置 root 密码（系统 → 管理权）。
+> 💡 如需做旁路由：R2S 双网口也可做旁路（eth0 接主路由 LAN），在 LuCI 中将 LAN 口改为与主路由同网段的静态 IP 并关闭 DHCP 即可。
 
-  <img width="50%" alt="image" src="https://github.com/user-attachments/assets/a1ba38d9-305c-41dd-8441-9e61c3dcae1d" /> <br>
-- 启动后在命令行输入 ddd 按提示 完成硬盘的写入 硬盘剩余空间你还可以自动分配<br>
-- ISO安装器原理 点这里查看 https://github.com/wukongdaily/img-installer
-- [视频教学参考 精准空降到 13:46 ](https://www.bilibili.com/video/BV1DQXVYFENr/?share_source=copy_web&vd_source=0bb92241fb28a55c32c2e5132116b594&t=826)
-- 这是一个值得推广的方法 真心希望你能吸收、学会 费了很大心思的。没错、从今往后 [任何OpenWrt都有安装器了](https://github.com/wukongdaily/img-installer)
+## 📦 仓库结构
 
-## 如何查询imm仓库内有哪些插件
-https://mirrors.sjtug.sjtu.edu.cn/immortalwrt/releases/24.10.4/packages/x86_64/luci/
-## 如何查询imm仓库外目前可以集成哪些插件
-https://github.com/wukongdaily/store
-> 具体方法 https://github.com/wukongdaily/AutoBuildImmortalWrt/discussions/209
-## 【视频教程】如何集成第三方插件？
-https://www.youtube.com/watch?v=KN6AJYV1hBI <br>
-https://www.youtube.com/watch?v=7i6BQeitUtE
-
-## 旁路由的用户必读
-近期不少用户修改配置文件中的默认ip地址，误认为这个工作流可以直接设置旁路ip。这是巨大的误解，这样设置就乱套了。<br>
-旁路的逻辑应该是单网口模式。根据下面的固件属性可知。单网口默认采取`dhcp模式`，用户应当自行在上一级路由器查看给imm路由器分配的ip地址。
-然后通过该ip来访问imm后台页面，在imm后台页面中，根据自己主路由的网段 自行配置旁路的ip地址。
-
-## 正常路由模式必读
-所谓正常的路由模式 就是指多网口用户，多网口的意思就是2个或者2个以上网口的情况。<br>
-一般wan用于拨号或者自动获取ip <br>
-而其他lan一般是给其他设备分配dhcp<br>
-这种情况下 你可以修改路由器的默认ip  `192.168.100.1` 比如你可以修改为`192.168.80.1 ` 诸如此类。<br>
-没错，修改此ip 无非就是为了避免跟光猫或者跟家庭中的其他路由器网段冲突。大多数用户，无需更改。
-
-## 该固件默认属性？(必读)
-- 该固件刷入【单网口设备】默认采用DHCP模式,自动获得ip。类似NAS的做法
-- 该固件刷入【多网口设备】默认WAN口采用DHCP模式，LAN 口ip为  `192.168.100.1` <br>其中eth0为WAN 其余网口均为LAN
-- 若用户在工作流中勾选了拨号信息 则WAN口模式为pppoe拨号模式。
-- 建议拨号用户使用之前重启一次光猫。
-- 综合上述特点，【单网口设备】应该先接路由器，先在上级路由器查看一下它的ip 再访问。
-- 上述特点 你都可以通过 `99-custom.sh` 配置和调整
-
-## 特别说明
-本项目构建的固件 为了易用性 wan口防火墙规则入站 是开启的，待首次调试完毕后，建议自行关闭。操作方法如下
-网络——防火墙—— wan 的入站 选择拒绝 然后保存并应用即可。更多讨论[ 请参考这个话题](https://github.com/wukongdaily/AutoBuildImmortalWrt/discussions/341)
-<img width="3860" height="870" alt="image" src="https://github.com/user-attachments/assets/d826bccd-f0df-4d4a-877d-b711b81fcf1a" />
-同时此项设置的相关代码详见 `files/etc/uci-defaults/99-custom.sh` 行首
-
-## ❤️其它GitHub Action项目推荐🌟 （建议收藏）⬇️
-
-- ### [一键生成docker离线镜像] 🆕
-- https://github.com/wukongdaily/DockerTarBuilder<br>
-- ### [OpenWrt/Armbian IMG安装器ISO] 🆕
-- https://github.com/wukongdaily/img-installer
-
-
-## ❤️如何构建docker版ImmortalWrt（建议收藏）⬇️
-https://wkdaily.cpolar.cn/15
-# 🎉鸣谢
-
-感谢以下项目与作者对本项目的贡献与灵感 ❤️
-
-<div align="left">
-
-<a href="https://github.com/immortalwrt"><img src="https://avatars.githubusercontent.com/immortalwrt?v=4&s=80" width="80" height="80" alt="immortalwrt" /></a>
-<a href="https://github.com/Openwrt-Passwall"><img src="https://avatars.githubusercontent.com/Openwrt-Passwall?v=4&s=80" width="80" height="80" alt="Openwrt-Passwall" /></a>
-<a href="https://github.com/sirpdboy"><img src="https://avatars.githubusercontent.com/sirpdboy?v=4&s=80" width="80" height="80" alt="sirpdboy" /></a>
-<a href="https://github.com/ophub"><img src="https://avatars.githubusercontent.com/ophub?v=4&s=80" width="80" height="80" alt="ophub" /></a>
-<a href="https://github.com/linkease"><img src="https://avatars.githubusercontent.com/linkease?v=4&s=80" width="80" height="80" alt="linkease" /></a>
-
-<a href="https://github.com/coolsnowwolf"><img src="https://avatars.githubusercontent.com/coolsnowwolf?v=4&s=80" width="80" height="80" alt="coolsnowwolf" /></a>
-<a href="https://github.com/stackia"><img src="https://avatars.githubusercontent.com/stackia?v=4&s=80" width="80" height="80" alt="stackia" /></a>
-<a href="https://github.com/kiddin9"><img src="https://avatars.githubusercontent.com/kiddin9?v=4&s=80" width="80" height="80" alt="kiddin9" /></a>
-<a href="https://github.com/sbwml"><img src="https://avatars.githubusercontent.com/sbwml?v=4&s=80" width="80" height="80" alt="sbwml" /></a>
-<a href="https://github.com/kenzok8"><img src="https://avatars.githubusercontent.com/kenzok8?v=4&s=80" width="80" height="80" alt="kenzok8" /></a>
-
-<a href="https://github.com/timsaya"><img src="https://avatars.githubusercontent.com/timsaya?v=4&s=80" width="80" height="80" alt="timsaya" /></a>
-<a href="https://github.com/AdguardTeam"><img src="https://avatars.githubusercontent.com/AdguardTeam?v=4&s=80" width="80" height="80" alt="AdguardTeam" /></a>
-<a href="https://github.com/Thaolga"><img src="https://avatars.githubusercontent.com/Thaolga?v=4&s=80" width="80" height="80" alt="Thaolga" /></a>
-<a href="https://github.com/eamonxg"><img src="https://avatars.githubusercontent.com/eamonxg?v=4&s=80" width="80" height="80" alt="eamonxg" /></a>
-<a href="https://github.com/nikkinikki-org"><img src="https://avatars.githubusercontent.com/nikkinikki-org?v=4&s=80" width="80" height="80" alt="nikkinikki-org" /></a>
-
-<a href="https://github.com/gdy666"><img src="https://avatars.githubusercontent.com/gdy666?v=4&s=80" width="80" height="80" alt="gdy666" /></a>
-<a href="https://github.com/lwb1978"><img src="https://avatars.githubusercontent.com/lwb1978?v=4&s=80" width="80" height="80" alt="lwb1978" /></a>
-<a href="https://github.com/Tokisaki-Galaxy"><img src="https://avatars.githubusercontent.com/Tokisaki-Galaxy?v=4&s=80" width="80" height="80" alt="Tokisaki-Galaxy" /></a>
-<a href="https://github.com/QiuSimons"><img src="https://avatars.githubusercontent.com/QiuSimons?v=4&s=80" width="80" height="80" alt="QiuSimons" /></a>
-<a href="https://github.com/mrjoechen"><img src="https://avatars.githubusercontent.com/mrjoechen?v=4&s=80" width="80" height="80" alt="mrjoechen" /></a>
-
-</div>
+```
+├── .github/workflows/
+│   ├── build-nanopi-r2s-24.10.x.yml   # R2S 稳定线构建（opkg）
+│   ├── build-nanopi-r2s-25.12.x.yml   # R2S 新版线构建（apk）
+│   └── clean-workflow-r2s.yml         # 手动清理历史构建记录
+├── arch/arch.conf                     # opkg 架构优先级
+├── files/etc/uci-defaults/99-custom.sh        # 首次开机配置（WAN/LAN/PPPoE/管理IP）
+├── files-25/etc/uci-defaults/98-apk-untrusted.sh  # 25.x 未签名 apk 放行
+└── rockchip/
+    ├── build24.sh / build25.sh        # 构建脚本（追加包清单 + Nikki 拉取）
+    └── imm24.config / imm25.config    # ImageBuilder 目标配置
+```
 
 ## 🙏 致谢
 
-- 本项目基于 [wukongdaily/ImmortalWrt-ImageBuilder](https://github.com/wukongdaily/ImmortalWrt-ImageBuilder) 精简而来，感谢原作者的持续维护与分享。
-  - 本 Fork 的改动：仅保留 NanoPi R2S（rockchip/armv8）构建、移除 ImmortalWrt 仓库外第三方插件集成链路与 Docker 集成、精简构建选项。
-  - 上游项目的使用说明与完整机型支持请见其原仓库。
-- 固件基于 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) 官方 ImageBuilder 打包，感谢 ImmortalWrt 团队及所有插件作者。
-- 本 Fork 与 ImmortalWrt 官方及上游原作者均无关联，使用本 Fork 产生的任何问题请勿向上游反馈。
+- [wukongdaily/ImmortalWrt-ImageBuilder](https://github.com/wukongdaily/ImmortalWrt-ImageBuilder) —— 本项目基于其精简重构，感谢原作者的持续维护与分享
+- [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) —— 固件基于官方 ImageBuilder 打包
+- [nikkinikki-org/OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) —— 预装的 Mihomo 图形客户端
+
+## ⚠️ 免责声明
+
+本项目为个人使用的定制 Fork，与 ImmortalWrt 官方、上游原作者均无关联。
+使用本项目产生的任何问题，请勿向 ImmortalWrt 官方或上游项目反馈。
