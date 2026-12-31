@@ -4,9 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       keep_days:
-        description: "保留最近多少天（默认 1）"
+        description: "保留最近多少天的运行记录（默认 1）"
         required: false
         default: "1"
+      dry_run:
+        description: "仅预览不删除（勾选=true）"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   cleanup:
@@ -15,19 +20,23 @@ jobs:
       actions: write
 
     steps:
-      - name: 安装 jq
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y jq
-
-      - name: 删除指定天数前的已完成运行
+      - name: 清理指定天数前的已完成运行
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KEEP_DAYS: ${{ github.event.inputs.keep_days }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           : "${KEEP_DAYS:=1}"
+          # 输入校验：必须是非负整数
+          if ! [[ "$KEEP_DAYS" =~ ^[0-9]+$ ]]; then
+            echo "❌ keep_days 必须是非负整数，收到: $KEEP_DAYS"
+            exit 1
+          fi
           THRESHOLD="$(date -u -d "${KEEP_DAYS} days ago" '+%Y-%m-%dT%H:%M:%SZ')"
-          echo "阈值时间(UTC)：$THRESHOLD"
+          echo "阈值时间(UTC)：$THRESHOLD（保留最近 ${KEEP_DAYS} 天）"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "🔍 DRY-RUN 预览模式，不会真正删除"
+          fi
 
           RUN_IDS=$(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/runs" \
                     --paginate -F per_page=100 \
@@ -40,13 +49,27 @@ jobs:
             exit 0
           fi
 
-          echo "待删除运行数量：$(wc -w <<< "$RUN_IDS")"
+          COUNT=$(echo "$RUN_IDS" | wc -l)
+          echo "待处理运行数量：$COUNT"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "🔍 以下运行将被删除（预览）："
+            echo "$RUN_IDS"
+            echo "🔍 预览结束，未执行删除"
+            exit 0
+          fi
+
+          DELETED=0
+          FAILED=0
           for ID in $RUN_IDS; do
-            echo "🗑 正在删除运行 ID: $ID"
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${ID}" || {
-              echo "⚠️ 删除失败：$ID（将继续处理其他项）"
-            }
+            if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${ID}" >/dev/null 2>&1; then
+              DELETED=$((DELETED+1))
+              echo "🗑 已删除运行 ID: $ID"
+            else
+              FAILED=$((FAILED+1))
+              echo "⚠️ 删除失败：$ID（继续处理其他项）"
+            fi
             sleep 0.2
           done
 
-          echo "🎉 清理完成"
+          echo "🎉 清理完成：成功 $DELETED / 失败 $FAILED / 共 $COUNT"
+          [ "$FAILED" -eq 0 ] || exit 1
