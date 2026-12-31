@@ -1,0 +1,153 @@
+name: Build NanoPi R2S 24.10.x
+
+on:
+  workflow_dispatch:
+    inputs:
+      luci_version:
+        description: "固件版本。latest = 自动获取 24.10.x 分支最新正式版；或填具体版本号（如 24.10.7）"
+        required: false
+        default: "latest"
+      profile:
+        type: choice
+        description: |
+          本仓库已精简，仅适配 NanoPi R2S
+        options:
+          - friendlyarm_nanopi-r2s
+        required: true
+        default: 'friendlyarm_nanopi-r2s'
+      custom_router_ip:
+        description: "请设置软路由的管理地址(注意仅对多网口软路由有效) 格式:192.168.x.1 或 10.x.x.1"
+        required: true
+        default: "192.168.100.1"
+      rootfs_partsize:
+        description: '选择软件包空间大小'
+        required: true
+        type: choice
+        default: '1G'
+        options:
+          - '1G'
+          - '2G'
+          - '3G'
+          - '4G'
+      enable_pppoe:
+        description: "是否配置PPPoE拨号信息?"
+        required: true
+        default: 'no'
+        type: choice
+        options:
+        - 'yes'
+        - 'no'
+      pppoe_account:
+        description: "宽带账号 (若启用PPPoE)"
+        required: false
+      pppoe_password:
+        description: "宽带密码 (若启用PPPoE)"
+        required: false
+
+permissions:
+  contents: write
+  
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set executable permissions
+        run: chmod +x ${{ github.workspace }}/rockchip/build24.sh
+
+      - name: Resolve ImmortalWrt version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ github.event.inputs.luci_version }}
+        run: |
+          if [ -z "$INPUT_VERSION" ] || [ "$INPUT_VERSION" = "latest" ]; then
+            VERSION=$(gh api "repos/immortalwrt/immortalwrt/releases?per_page=100" \
+              --jq '[.[].tag_name | select(test("^v24\\.10\\.[0-9]+$"))][0] | ltrimstr("v")')
+            if [ -z "$VERSION" ]; then
+              echo "未在 ImmortalWrt Releases 中找到 24.10.x 正式版"
+              exit 1
+            fi
+          else
+            VERSION="$INPUT_VERSION"
+          fi
+          echo "使用 ImmortalWrt 版本: $VERSION"
+          echo "IMM_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Save Custom Router IP into OpenWrt files
+        run: |
+          mkdir -p "${{ github.workspace }}/custom"
+          echo "${{ github.event.inputs.custom_router_ip }}" > "${{ github.workspace }}/custom/custom_router_ip.txt"
+          echo "您设置的Rockchip软路由管理地址是:${{ github.event.inputs.custom_router_ip }}"
+          # 后续步骤会将该文件映射到路由器/etc/config/custom_router_ip.txt 以便用于开机脚本99-custom.sh读取用户设置的ip
+      
+      - name: Validate PPPoE Inputs
+        run: |
+          if [[ "${{ inputs.enable_pppoe }}" == "yes" ]]; then
+            if [[ -z "${{ inputs.pppoe_account }}" || -z "${{ inputs.pppoe_password }}" ]]; then
+              echo "Error: PPPoE account and password must be provided when PPPoE is enabled!"
+              exit 1
+            fi
+          fi
+      
+      - name: Building Rockchip ImmortalWrt 24.10.x
+        run: |
+          profile="${{ github.event.inputs.profile }}"
+          rootfs_partsize="${{ github.event.inputs.rootfs_partsize }}"
+          case "$rootfs_partsize" in
+            1G)
+              ROOTFS_SIZE=1024
+              ;;
+            2G)
+              ROOTFS_SIZE=2048
+              ;;
+            3G)
+              ROOTFS_SIZE=3072
+              ;;
+            4G)
+              ROOTFS_SIZE=4096
+              ;;
+          esac
+          echo "ROOTFS_SIZE=$ROOTFS_SIZE" >> $GITHUB_ENV
+          echo "Building for profile: $profile"
+          echo "Using ImmortalWrt version: $IMM_VERSION"
+          docker run --rm -i \
+              --user root \
+              -v "${{ github.workspace }}/bin:/home/build/immortalwrt/bin" \
+              -v "${{ github.workspace }}/files:/home/build/immortalwrt/files" \
+              -v "${{ github.workspace }}/custom:/home/build/immortalwrt/files/etc/config" \
+              -v "${{ github.workspace }}/arch/arch.conf:/home/build/immortalwrt/files/etc/opkg/arch.conf" \
+              -v "${{ github.workspace }}/rockchip/imm24.config:/home/build/immortalwrt/.config" \
+              -v "${{ github.workspace }}/rockchip/build24.sh:/home/build/immortalwrt/build.sh" \
+              -e PROFILE=$profile \
+              -e ROOTFS_PARTSIZE=$ROOTFS_SIZE \
+              -e ENABLE_PPPOE=${{ inputs.enable_pppoe }} \
+              -e PPPOE_ACCOUNT=${{ inputs.pppoe_account }} \
+              -e PPPOE_PASSWORD=${{ inputs.pppoe_password }} \
+          immortalwrt/imagebuilder:rockchip-armv8-openwrt-${IMM_VERSION} /bin/bash /home/build/immortalwrt/build.sh
+        
+    
+      - name: Create info
+        run: |
+          cat > ${{ github.workspace }}/router-info.md <<EOF
+          ## 📡 路由器后台信息
+
+          - ✳️ **软路由型号**: ${{ github.event.inputs.profile }}
+          - 🏠 **后台地址**: ${{ github.event.inputs.custom_router_ip }}
+          - 👤 **用户名**: root
+          - 🔑 **密码**: 无
+          EOF
+
+      - name: Upload ImmortWrt as release assets
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: Autobuild
+          name: ImmortWrt-NanoPi-R2S
+          body_path: ${{ github.workspace }}/router-info.md
+          files: |
+            ${{ github.workspace }}/bin/targets/rockchip/armv8/*.img.gz
+          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

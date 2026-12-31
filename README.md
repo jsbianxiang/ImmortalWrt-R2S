@@ -1,6 +1,16 @@
 # [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
 # ImmortalWrt-ImageBuilder
 
+> **🔧 本 Fork 已精简：仅适配 FriendlyElec NanoPi R2S（rockchip/armv8）**
+> 保留两条工作流：`Build NanoPi R2S 24.10.x` 与 `Build NanoPi R2S 25.12.x`，
+> 其余机型（x86、N1、sunxi、无线路由器、树莓派等）的构建工作流及其配套目录已全部移除；
+> 第三方插件链路（store 商店、run 软件安装器、第三方主题、shell/ 目录及 store/apk 仓库同步）也已全部移除。
+> 唯一预装的第三方组件：[Nikki 透明代理](https://github.com/nikkinikki-org/OpenWrt-nikki)（Mihomo GUI，构建时自动拉取最新 Release，不需要时删除构建脚本中"Nikki 透明代理"段即可）。
+> 使用方式不变：Fork 本项目 → Actions → 选择版本工作流 → Run workflow，profile 固定为 `friendlyarm_nanopi-r2s`。
+> R2S 为多网口机型（eth0=WAN，eth1=LAN），后台地址默认 `192.168.100.1`，可在构建时自定义。
+> 可选项保留：固件版本（latest 自动追新）、固件大小、PPPoE、管理 IP（25.12 另有允许安装未签名 APK）。不集成 Docker。
+> 固件同时产出 squashfs 与 ext4 两种格式。
+
 **⚠️ 重要声明**
 
 > **本项目为个人独立维护的第三方项目(脚本)，与 ImmortalWrt 官方没有关联。** <br>
@@ -133,3 +143,11 @@ https://wkdaily.cpolar.cn/15
 <a href="https://github.com/mrjoechen"><img src="https://avatars.githubusercontent.com/mrjoechen?v=4&s=80" width="80" height="80" alt="mrjoechen" /></a>
 
 </div>
+
+## 🙏 致谢
+
+- 本项目基于 [wukongdaily/ImmortalWrt-ImageBuilder](https://github.com/wukongdaily/ImmortalWrt-ImageBuilder) 精简而来，感谢原作者的持续维护与分享。
+  - 本 Fork 的改动：仅保留 NanoPi R2S（rockchip/armv8）构建、移除 ImmortalWrt 仓库外第三方插件集成链路与 Docker 集成、精简构建选项。
+  - 上游项目的使用说明与完整机型支持请见其原仓库。
+- 固件基于 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) 官方 ImageBuilder 打包，感谢 ImmortalWrt 团队及所有插件作者。
+- 本 Fork 与 ImmortalWrt 官方及上游原作者均无关联，使用本 Fork 产生的任何问题请勿向上游反馈。

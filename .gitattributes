@@ -1,0 +1,2 @@
+# 强制仓库内所有文本文件使用 LF 行尾（本仓库全部内容均在 Linux CI 上执行）
+* text=auto eol=lf
